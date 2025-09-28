@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Installment Business Manager</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font and base styling */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Very soft blue-gray background */
+        }
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            /* Premium, softer shadow for desktop application feel */
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1); 
+            border-radius: 1.5rem; /* Even more rounded container */
+        }
+        .input-group label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 6px;
+            display: block;
+            font-size: 0.875rem;
+        }
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            transition: all 0.3s;
+            background-color: #ffffff; /* White input background */
+        }
+        .input-group input:focus, .input-group select:focus {
+            border-color: #3b82f6; /* Blue focus ring */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+            outline: none;
+            background-color: #ffffff;
+        }
+        /* Style for error state on mobile number input */
+        .input-error {
+            border-color: #f87171 !important;
+            box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.3) !important;
+        }
+        /* Custom styling for table scroll on mobile */
+        @media (max-width: 768px) {
+            #scheduleTableContainer {
+                overflow-x: auto;
+            }
+        }
+        /* Status colors for ledger */
+        .status-paid { color: #059669; font-weight: 700; } /* Green */
+        .status-partial { color: #d97706; font-weight: 700; } /* Orange */
+        .status-unpaid { color: #dc2626; font-weight: 700; } /* Red */
+        
+        /* Styling for the camera stream in modal */
+        #videoElement {
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+            background-color: #000;
+        }
+        /* Hide canvas and final image display until needed */
+        #canvasElement, #capturedImage {
+            display: none;
+        }
+        /* Style for PIN input */
+        #pinInput {
+            letter-spacing: 0.5em; /* Spacing out the PIN digits */
+            text-align: center;
+            font-size: 1.5rem;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container min-h-screen p-6 md:p-12">
+    <header class="mb-10 pb-4 border-b border-gray-200">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-blue-600 mr-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            Installment Payment Manager
+        </h1>
+        <p class="text-sm text-gray-500 mt-2">
+            Permanent Data ID: <span id="userIdDisplay" class="font-mono text-gray-700 bg-gray-100 p-1 rounded-lg text-xs font-semibold">Loading...</span>
+        </p>
+    </header>
+    
+    <!-- Master ID Load/Switch Section -->
+    <div id="masterIdSwitchSection" class="p-4 mb-8 bg-yellow-100 border border-yellow-300 rounded-xl shadow-lg">
+        <h3 class="font-bold text-lg text-yellow-800 mb-2 flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-yellow-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            Switch Data ID (Use on a New PC)
+        </h3>
+        <p class="text-sm text-yellow-700 mb-3">Copy your **Permanent Data ID** from your primary PC and paste it here to load your data.</p>
+        <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+            <input type="text" id="masterIdInput" placeholder="Paste your Permanent Data ID here..." class="flex-grow p-2 border border-yellow-500 rounded-lg">
+            <button id="loadMasterIdButton" class="bg-yellow-600 text-white p-2 rounded-lg font-semibold hover:bg-yellow-700 transition duration-150">
+                Load Data ID
+            </button>
+        </div>
+        <p id="masterIdMessage" class="text-sm mt-2 text-red-600"></p>
+    </div>
+    <!-- END: Master ID Load/Switch Section -->
+
+    <main class="grid grid-cols-1 lg:grid-cols-3 gap-8" id="mainContent">
+        <!-- Input & Form Section (Span 2 columns on desktop) -->
+        <section class="lg:col-span-2 space-y-8 p-8 bg-white rounded-3xl shadow-2xl border border-gray-100">
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-3 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-7.77 7.77a2 2 0 0 1-3.37-.53l-1-2.42m2.42 1a2 2 0 0 1 .53-3.37l7.77-7.77a6 6 0 0 1 7.94-7.94l-3.77 3.77a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0"></path></svg>
+                New Installment Plan
+            </h2>
+
+            <!-- Customer Details Card -->
+            <div class="space-y-4 p-6 border rounded-2xl bg-gray-50 shadow-lg">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    Customer & Guarantor Details
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="input-group">
+                        <label for="customerName">Customer Name</label>
+                        <input type="text" id="customerName" placeholder="e.g., Amjad" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="customerMobile">Mobile No. (0300-xxxxxxx)</label>
+                        <input type="tel" id="customerMobile" placeholder="e.g., 0300-xxxxxxx" required>
+                        <p id="customerMobileError" class="text-red-500 text-xs mt-1 hidden">Maximum 11 digits allowed.</p>
+                    </div>
+                    <div class="input-group">
+                        <label for="customerID">Customer ID</label>
+                        <input type="text" id="customerID" placeholder="e.g., CUS-001">
+                    </div>
+                    <div class="input-group">
+                        <label for="address">Address</label>
+                        <input type="text" id="address" placeholder="Full Address">
+                    </div>
+                </div>
+                <!-- Guarantor Details -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t mt-6 border-gray-200">
+                    <div class="input-group">
+                        <label for="guarantorName">Guarantor Name</label>
+                        <input type="text" id="guarantorName" placeholder="e.g., Asad">
+                    </div>
+                    <div class="input-group">
+                        <label for="guarantorMobile">Guarantor Mobile No. (0300-xxxxxxx)</label>
+                        <input type="tel" id="guarantorMobile" placeholder="e.g., 0300-xxxxxxx">
+                        <p id="guarantorMobileError" class="text-red-500 text-xs mt-1 hidden">Maximum 11 digits allowed.</p>
+                    </div>
+                </div>
+                <!-- Selfie Inputs (UPDATED FOR CAMERA) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t mt-6 border-gray-200">
+                    <!-- Customer Selfie -->
+                    <div class="input-group space-y-2 text-center">
+                        <label>Customer Selfie (Optional)</label>
+                        <input type="hidden" id="customerSelfieBase64">
+                        <button type="button" id="captureCustomerButton" data-target="customer" class="w-full bg-yellow-500 text-white p-3 rounded-xl font-semibold shadow-lg hover:bg-yellow-600 transition duration-200 flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                            <span id="customerStatus">Capture Customer Selfie</span>
+                        </button>
+                        <img id="customerSelfiePreview" class="w-20 h-20 rounded-full object-cover mx-auto mt-2 hidden border-2 border-yellow-500 shadow-md" alt="Customer Selfie Preview">
+                    </div>
+                    <!-- Guarantor Selfie -->
+                    <div class="input-group space-y-2 text-center">
+                        <label>Guarantor Selfie (Optional)</label>
+                        <input type="hidden" id="guarantorSelfieBase64">
+                        <button type="button" id="captureGuarantorButton" data-target="guarantor" class="w-full bg-yellow-500 text-white p-3 rounded-xl font-semibold shadow-lg hover:bg-yellow-600 transition duration-200 flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                            <span id="guarantorStatus">Capture Guarantor Selfie</span>
+                        </button>
+                        <img id="guarantorSelfiePreview" class="w-20 h-20 rounded-full object-cover mx-auto mt-2 hidden border-2 border-yellow-500 shadow-md" alt="Guarantor Selfie Preview">
+                    </div>
+                    <input type="hidden" id="customerSelfieUrl"><input type="hidden" id="guarantorSelfieUrl">
+                </div>
+            </div>
+
+            <!-- Item & Calculation Details Card -->
+            <div class="space-y-4 pt-6 p-6 border rounded-2xl bg-blue-50 shadow-lg">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-2 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 8l4 4-4 4"></path><path d="M8 12h8"></path></svg>
+                    Item & Calculation
+                </h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="input-group">
+                        <label for="itemName">Item Name</label>
+                        <input type="text" id="itemName" placeholder="e.g., Oppo A18" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="price">Price (PKR)</label>
+                        <input type="number" id="price" value="" min="0" required placeholder="Enter Item Price">
+                    </div>
+                    <div class="input-group">
+                        <label for="advance">Advance Payment (PKR)</label>
+                        <input type="number" id="advance" value="" min="0" required placeholder="Enter Advance Amount">
+                    </div>
+                    <div class="input-group">
+                        <label for="months">Number of Months</label>
+                        <select id="months" required>
+                            <option value="3">3 Months</option>
+                            <option value="6" selected>6 Months</option>
+                            <option value="8">8 Months</option>
+                            <option value="10">10 Months</option>
+                            <option value="12">12 Months</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="percentage">Markup Percentage (%)</label>
+                        <select id="percentage" required>
+                            <option value="10">10%</option>
+                            <option value="20" selected>20%</option>
+                            <option value="30">30%</option>
+                            <option value="35">35%</option>
+                            <option value="40">40%</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="startDate">Start Date</label>
+                        <input type="date" id="startDate" value="" required>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4 pt-6 border-t mt-6 border-gray-300">
+                <button id="calculateButton"
+                        class="bg-blue-600 text-white p-3 rounded-xl font-extrabold shadow-lg hover:bg-blue-700 transition duration-200 focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50 flex items-center justify-center transform hover:scale-[1.01] active:scale-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12H13V3.5L18.5 9L20.5 12Z"></path><path d="M3.5 12H11V20.5L5.5 15L3.5 12Z"></path></svg>
+                    Calculate & Generate Schedule
+                </button>
+                <button id="saveButton" disabled
+                        class="bg-green-600 text-white p-3 rounded-xl font-extrabold shadow-lg hover:bg-green-700 transition duration-200 focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50 flex items-center justify-center disabled:bg-gray-400 disabled:cursor-not-allowed transform hover:scale-[1.01] active:scale-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    Save Record
+                </button>
+                <button id="copyScheduleButton" disabled
+                        class="bg-gray-300 text-gray-700 p-3 rounded-xl font-semibold shadow-md hover:bg-gray-400 transition duration-200 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-[1.01] active:scale-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    Copy Schedule
+                </button>
+                <!-- EXPORT BUTTON -->
+                <button id="exportCSVButton"
+                        class="bg-pink-600 text-white p-3 rounded-xl font-semibold shadow-lg hover:bg-pink-700 transition duration-200 focus:outline-none focus:ring-4 focus:ring-pink-500 focus:ring-opacity-50 flex items-center justify-center transform hover:scale-[1.01] active:scale-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Export All Records (CSV)
+                </button>
+            </div>
+            <div id="message" class="mt-4 text-center text-red-600"></div>
+
+        </section>
+
+        <!-- Results & Saved Records Section (Span 1 column on desktop) -->
+        <section class="lg:col-span-1 space-y-8">
+
+            <!-- NEW: Security Settings Card -->
+            <div id="securitySettingsCard" class="p-6 bg-red-50 rounded-2xl shadow-xl border border-red-300">
+                <h3 class="text-xl font-extrabold text-red-800 mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    Security Settings (PIN)
+                </h3>
+                <div class="input-group">
+                    <label for="newPinInput">Set/Change 4-Digit PIN</label>
+                    <input type="password" id="newPinInput" placeholder="Enter new 4-digit PIN..." maxlength="4" class="text-center font-mono" inputmode="numeric">
+                    <p id="pinStatusMessage" class="text-sm mt-2 text-red-600"></p>
+                </div>
+                <button id="setPinButton" class="mt-4 w-full bg-red-600 text-white p-3 rounded-xl font-semibold hover:bg-red-700 transition duration-150 disabled:bg-gray-400">
+                    Set/Update PIN
+                </button>
+            </div>
+            
+            <!-- Calculation Summary Card -->
+            <div class="p-6 bg-indigo-50 rounded-2xl shadow-xl border border-indigo-200">
+                <h3 class="text-xl font-extrabold text-indigo-800 mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    Calculation Summary
+                </h3>
+                <div class="space-y-3 text-sm">
+                    <div class="flex justify-between pb-1 border-b border-indigo-300"><span class="font-medium">Total Price:</span> <span id="summaryPrice" class="font-bold text-gray-700">0 PKR</span></div>
+                    <div class="flex justify-between pb-1 border-b border-indigo-300"><span class="font-medium">Advance Paid:</span> <span id="summaryAdvance" class="font-bold text-gray-700">0 PKR</span></div>
+                    <div class="flex justify-between pb-1 border-b border-indigo-300"><span class="font-medium">Balance Financed:</span> <span id="summaryBalance" class="font-bold text-indigo-700">0 PKR</span></div>
+                    <div class="flex justify-between pb-1 border-b border-indigo-300"><span class="font-medium">Markup Rate:</span> <span id="summaryMarkupRate" class="font-bold text-gray-700">0%</span></div>
+                    <div class="flex justify-between pt-3 border-t border-indigo-400"><span class="font-extrabold text-lg text-indigo-900">Total Repayable:</span> <span id="summaryNewPrice" class="font-extrabold text-xl text-indigo-900">0 PKR</span></div>
+                    <div class="flex justify-between pt-1"><span class="font-extrabold text-lg text-green-700">Monthly Installment:</span> <span id="summaryInstallment" class="font-extrabold text-2xl text-green-700">0 PKR</span></div>
+                </div>
+            </div>
+
+            <!-- Financial Dashboard Card (UPDATED with Monthly Recovery) -->
+            <div id="dashboard" class="p-6 bg-green-50 rounded-2xl shadow-xl border border-green-300">
+                <h3 class="text-xl font-extrabold text-green-800 mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"></path><path d="M17.5 14.5l-4.7 3.5-3-2.2"></path><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"></path></svg>
+                    Financial Dashboard
+                </h3>
+                <div class="space-y-3 text-sm">
+                    <div class="p-3 bg-white rounded-lg flex justify-between shadow-md"><span class="font-medium">Total Loans:</span> <span id="dashboardTotalLoans" class="font-extrabold text-gray-700">0</span></div>
+                    <div class="p-3 bg-white rounded-lg flex justify-between shadow-md"><span class="font-medium">Outstanding Balance:</span> <span id="dashboardOutstandingBalance" class="font-extrabold text-red-600 text-lg">0 PKR</span></div>
+                    <div class="p-3 bg-white rounded-lg flex justify-between shadow-md"><span class="font-medium">Total Collected (Overall):</span> <span id="dashboardTotalCollected" class="font-extrabold text-green-700 text-lg">0 PKR</span></div>
+                    <div class="p-3 bg-white rounded-lg flex justify-between shadow-md"><span class="font-medium">Recovery This Month:</span> <span id="dashboardMonthlyRecovery" class="font-extrabold text-blue-700 text-lg">0 PKR</span></div> <!-- NEW DASHBOARD METRIC -->
+                    <div class="p-3 bg-white rounded-lg flex justify-between shadow-md"><span class="font-medium">Total Projected Markup:</span> <span id="dashboardTotalMarkup" class="font-extrabold text-indigo-700">0 PKR</span></div>
+                </div>
+            </div>
+
+            <!-- Saved Records List Card -->
+            <div class="p-6 bg-white rounded-2xl shadow-2xl border border-gray-100">
+                <h3 class="text-xl font-extrabold text-gray-800 mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v10z"></path></svg>
+                    Saved Records
+                </h3>
+                <!-- Search and Filter Controls (UPDATED FILTER) -->
+                <div class="mb-4 space-y-3">
+                    <input type="text" id="recordSearchInput" placeholder="Search by Name or Mobile No." class="w-full p-3 border border-gray-300 rounded-xl shadow-inner">
+                    <select id="recordStatusFilter" class="w-full p-3 border border-gray-300 rounded-xl text-sm shadow-inner">
+                        <option value="all">Filter by Status: All Records</option>
+                        <option value="Active">Active Loans (Balance Due)</option>
+                        <option value="Overdue">Overdue Payments (Defaulters)</option> <!-- NEW FILTER OPTION -->
+                        <option value="Completed">Completed Loans (Paid Off)</option>
+                    </select>
+                </div>
+                <div id="savedRecordsList" class="space-y-4 max-h-96 overflow-y-auto pr-2">
+                    <p id="recordsLoading" class="text-center text-gray-500 p-4">Loading saved records...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Schedule Output Section (Full Width) -->
+        <section class="lg:col-span-3 pt-8 mt-8 border-t border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"></path><path d="M16 2v4"></path><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"></path><path d="M3 10h18"></path><path d="M17 17a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2z"></path><path d="M17 14v1"></path></svg>
+                Payment Schedule (Projection)
+            </h2
+            ><div id="scheduleTableContainer" class="bg-white rounded-2xl shadow-2xl border border-gray-100 p-6">
+                <table id="scheduleTable" class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-3 py-3 text-left font-extrabold text-gray-700 uppercase tracking-wider">#</th>
+                            <th class="px-3 py-3 text-left font-extrabold text-gray-700 uppercase tracking-wider">Due Date</th>
+                            <th class="px-3 py-3 text-right font-extrabold text-gray-700 uppercase tracking-wider">Installment (PKR)</th>
+                            <th class="px-3 py-3 text-right font-extrabold text-gray-700 uppercase tracking-wider">Remaining (PKR)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleBody" class="bg-white divide-y divide-gray-200">
+                        <tr><td colspan="4" class="p-4 text-center text-gray-500">Press 'Calculate' to generate the schedule.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- Custom Modals -->
+
+<!-- 1. Login Modal (NEW) -->
+<div id="loginModal" class="fixed inset-0 bg-gray-900 bg-opacity-70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-3xl max-w-md w-full text-center">
+        <h3 class="text-2xl font-extrabold mb-4 text-blue-700">Access Restricted</h3>
+        <p class="text-gray-600 mb-6">Please enter your 4-digit PIN to access your data.</p>
+        
+        <input type="password" id="pinInput" placeholder="----" maxlength="4" class="p-3 border-2 border-gray-300 rounded-xl mb-4" inputmode="numeric" autofocus>
+        
+        <button id="verifyPinButton" class="w-full bg-blue-600 text-white p-3 rounded-xl font-semibold hover:bg-blue-700 transition duration-150 disabled:bg-gray-400">
+            Login
+        </button>
+        <p id="loginMessage" class="text-sm mt-4 text-red-600 font-medium hidden">Incorrect PIN. Please try again.</p>
+    </div>
+</div>
+
+
+<!-- 2. Confirmation Modal (Delete) -->
+<div id="deleteModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white p-6 rounded-2xl shadow-3xl max-w-sm w-full">
+        <h3 class="text-lg font-bold mb-4 text-gray-800">Confirm Deletion</h3>
+        <p class="text-gray-600 mb-6">Are you sure you want to delete this record?</p>
+        <div class="flex justify-end space-x-3">
+            <button id="modalCancelDelete" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition duration-150">
+                Cancel
+            </button>
+            <button id="modalConfirmDelete" class="px-4 py-2 bg-red-600 text-white rounded-xl font-semibold hover:bg-red-700 transition duration-150">
+                Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Payment Modal -->
+<div id="paymentModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white p-6 rounded-2xl shadow-3xl max-w-sm w-full">
+        <h3 class="text-lg font-bold mb-4 text-gray-800">Record New Payment</h3>
+        <p class="text-sm text-gray-600 mb-2">Customer: <span id="paymentCustomerName" class="font-semibold text-indigo-600"></span></p>
+        <p class="text-sm text-gray-600 mb-4">Total Due: <span id="paymentTotalDue" class="font-semibold text-red-600"></span></p>
+
+        <div class="input-group mb-4">
+            <label for="paymentAmount">Payment Amount (PKR)</label>
+            <input type="number" id="paymentAmount" placeholder="Enter amount received" min="1" required>
+        </div>
+        <div class="input-group mb-6">
+            <label for="paymentDate">Payment Date</label>
+            <input type="date" id="paymentDate" required>
+        </div>
+        
+        <div class="flex justify-end space-x-3">
+            <button id="modalCancelPayment" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition duration-150">
+                Cancel
+            </button>
+            <button id="modalConfirmPayment" class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition duration-150 disabled:bg-gray-400" disabled>
+                Record Payment
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Detail Modal -->
+<div id="detailModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <h3 class="text-xl font-bold mb-4 text-indigo-700 border-b pb-2">Installment Record Details</h3>
+        <div id="detailContent" class="space-y-4">
+            <!-- Content will be injected here -->
+        </div>
+        <div class="flex justify-end mt-6 space-x-3">
+            <button id="modalPrintLedger" class="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition duration-150 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v7H6z"></path></svg>
+                Print Ledger
+            </button>
+            <button id="modalCloseDetail" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition duration-150">
+                Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 5. Camera Modal -->
+<div id="cameraModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white p-6 rounded-2xl shadow-3xl max-w-lg w-full">
+        <h3 class="text-lg font-bold mb-4 text-gray-800">Capture Image for <span id="cameraTargetName"></span></h3>
+        <div class="relative mb-4 overflow-hidden rounded-xl">
+            <video id="videoElement" autoplay playsinline></video>
+            <canvas id="canvasElement" width="320" height="240"></canvas>
+            <img id="capturedImage" class="w-full h-auto" alt="Captured Image Preview">
+            <p id="cameraMessage" class="text-center text-red-500 mt-2 hidden">Error accessing camera. Please ensure permissions are granted.</p>
+        </div>
+        
+        <div class="flex justify-center space-x-3">
+            <button id="captureButton" class="px-4 py-2 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition duration-150 disabled:bg-gray-400">
+                Take Photo
+            </button>
+            <button id="saveCaptureButton" class="px-4 py-2 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition duration-150 hidden">
+                Save & Close
+            </button>
+            <button id="retakeButton" class="px-4 py-2 bg-yellow-500 text-white rounded-xl font-semibold hover:bg-yellow-600 transition duration-150 hidden">
+                Retake
+            </button>
+            <button id="modalCancelCamera" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition duration-150">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- Firebase SDK Imports and Logic -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, collection, query, onSnapshot, setDoc, serverTimestamp, deleteDoc, updateDoc, arrayUnion, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    setLogLevel('Debug'); // Set Firestore log level to Debug
+
+    const MASTER_USER_ID_KEY = 'installment_master_user_id'; // Key for permanent storage
+    const LOCAL_PIN_HASH_KEY = 'installment_security_pin_hash'; // Key for PIN storage
+    const ACCESS_GRANTED_KEY = 'installment_access_granted'; // Key for session access state
+
+    let db;
+    let auth;
+    let userId = null;
+    let isAuthReady = false;
+    let currentSchedule = null; // Store the generated schedule data
+    let selectedRecordId = null; // Stores the ID of the record currently open in the payment modal
+    let allRecords = []; // Stores the complete, unfiltered list of records from Firestore
+    let isDataLoaded = false; // Flag to check if main content should be visible
+
+    // --- FIREBASE CONFIGURATION (FOR VERCEL DEPLOYMENT) ---
+    // !!! IMPORTANT: The following keys have been replaced with your actual values !!!
+
+    const appId = 'APNA-BUSINESS-MANAGER-ID-MASLAN-2025'; // Apna permanent app ID yahan dein
+    const firebaseConfig = {
+        apiKey: "AIzaSyCT7_55PqgtDS0GAFsq6r-AR73TxvhWZFQ",
+        authDomain: "installment-business-app.firebaseapp.com",
+        projectId: "installment-business-app",
+        storageBucket: "installment-business-app.firebasestorage.app",
+        messagingSenderId: "837071280451",
+        appId: "1:837071280451:web:ccb680619810de0146b7f6"
+    };
+    // Initial auth token ki ab zaroorat nahi
+    const initialAuthToken = null; 
+
+    // --- DOM Elements ---
+    const calculateButton = document.getElementById('calculateButton');
+    const saveButton = document.getElementById('saveButton');
+    const copyScheduleButton = document.getElementById('copyScheduleButton');
+    const exportCSVButton = document.getElementById('exportCSVButton');
+    const scheduleBody = document.getElementById('scheduleBody');
+    const messageDiv = document.getElementById('message');
+    const userIdDisplay = document.getElementById('userIdDisplay');
+    const savedRecordsList = document.getElementById('savedRecordsList');
+    const recordsLoading = document.getElementById('recordsLoading');
+    const mainContent = document.getElementById('mainContent');
+    
+    // Search and Filter Inputs
+    const recordSearchInput = document.getElementById('recordSearchInput');
+    const recordStatusFilter = document.getElementById('recordStatusFilter');
+    
+    // Master ID Load Elements
+    const masterIdInput = document.getElementById('masterIdInput');
+    const loadMasterIdButton = document.getElementById('loadMasterIdButton');
+    const masterIdMessage = document.getElementById('masterIdMessage');
+
+
+    // Dashboard Elements (NEW)
+    const dashboardTotalLoans = document.getElementById('dashboardTotalLoans');
+    const dashboardOutstandingBalance = document.getElementById('dashboardOutstandingBalance');
+    const dashboardTotalCollected = document.getElementById('dashboardTotalCollected');
+    const dashboardTotalMarkup = document.getElementById('dashboardTotalMarkup');
+    const dashboardMonthlyRecovery = document.getElementById('dashboardMonthlyRecovery'); 
+    
+    // Security Settings Elements (NEW)
+    const securitySettingsCard = document.getElementById('securitySettingsCard');
+    const newPinInput = document.getElementById('newPinInput');
+    const setPinButton = document.getElementById('setPinButton');
+    const pinStatusMessage = document.getElementById('pinStatusMessage');
+    
+    // Login Modal Elements (NEW)
+    const loginModal = document.getElementById('loginModal');
+    const pinLoginInput = document.getElementById('pinInput');
+    const verifyPinButton = document.getElementById('verifyPinButton');
+    const loginMessage = document.getElementById('loginMessage');
+    
+    // Error elements for mobile fields
+    const customerMobileError = document.getElementById('customerMobileError');
+    const guarantorMobileError = document.getElementById('guarantorMobileError');
+
+    // Selfie elements
+    const captureCustomerButton = document.getElementById('captureCustomerButton');
+    const captureGuarantorButton = document.getElementById('captureGuarantorButton');
+    const customerStatus = document.getElementById('customerStatus');
+    const guarantorStatus = document.getElementById('guarantorStatus');
+    const customerSelfiePreview = document.getElementById('customerSelfiePreview');
+    const guarantorSelfiePreview = document.getElementById('guarantorSelfiePreview');
+
+    // Modals
+    const deleteModal = document.getElementById('deleteModal');
+    const modalConfirmDelete = document.getElementById('modalConfirmDelete');
+    const modalCancelDelete = document.getElementById('modalCancelDelete');
+
+    const paymentModal = document.getElementById('paymentModal');
+    const modalConfirmPayment = document.getElementById('modalConfirmPayment');
+    const modalCancelPayment = document.getElementById('modalCancelPayment');
+    const paymentAmountInput = document.getElementById('paymentAmount');
+    const paymentDateInput = document.getElementById('paymentDate');
+    const paymentCustomerName = document.getElementById('paymentCustomerName');
+    const paymentTotalDue = document.getElementById('paymentTotalDue');
+    
+    const detailModal = document.getElementById('detailModal');
+    const modalCloseDetail = document.getElementById('modalCloseDetail');
+    const modalPrintLedger = document.getElementById('modalPrintLedger');
+    
+    // Camera Modal Elements
+    const cameraModal = document.getElementById('cameraModal');
+    const cameraTargetName = document.getElementById('cameraTargetName');
+    const videoElement = document.getElementById('videoElement');
+    const canvasElement = document.getElementById('canvasElement');
+    const capturedImage = document.getElementById('capturedImage');
+    const captureButton = document.getElementById('captureButton');
+    const saveCaptureButton = document.getElementById('saveCaptureButton');
+    const retakeButton = document.getElementById('retakeButton');
+    const modalCancelCamera = document.getElementById('modalCancelCamera');
+    const cameraMessage = document.getElementById('cameraMessage');
+
+
+    // Input Elements
+    const inputs = {
+        customerName: document.getElementById('customerName'),
+        customerMobile: document.getElementById('customerMobile'),
+        customerID: document.getElementById('customerID'),
+        address: document.getElementById('address'),
+        guarantorName: document.getElementById('guarantorName'),
+        guarantorMobile: document.getElementById('guarantorMobile'),
+        customerSelfieUrl: document.getElementById('customerSelfieUrl'), // Hidden, legacy
+        guarantorSelfieUrl: document.getElementById('guarantorSelfieUrl'), // Hidden, legacy
+        customerSelfieBase64: document.getElementById('customerSelfieBase64'), // NEW HIDDEN
+        guarantorSelfieBase64: document.getElementById('guarantorSelfieBase64'), // NEW HIDDEN
+        itemName: document.getElementById('itemName'),
+        price: document.getElementById('price'),
+        advance: document.getElementById('advance'),
+        months: document.getElementById('months'),
+        percentage: document.getElementById('percentage'),
+        startDate: document.getElementById('startDate'),
+    };
+
+    // Summary Elements
+    const summaries = {
+        summaryPrice: document.getElementById('summaryPrice'),
+        summaryAdvance: document.getElementById('summaryAdvance'),
+        summaryBalance: document.getElementById('summaryBalance'),
+        summaryMarkupRate: document.getElementById('summaryMarkupRate'),
+        summaryNewPrice: document.getElementById('summaryNewPrice'),
+        summaryInstallment: document.getElementById('summaryInstallment'),
+    };
+
+    // --- Utility Functions ---
+
+    // Simple Hash Function (for local PIN security, not for production-grade)
+    function hashPin(pin) {
+        let hash = 0;
+        if (pin.length === 0) return hash;
+        for (let i = 0; i < pin.length; i++) {
+            const char = pin.charCodeAt(i);
+            hash = ((hash << 5) - hash) + char;
+            hash |= 0; // Convert to 32bit integer
+        }
+        return hash.toString();
+    }
+
+    // Format number to PKR currency
+    const formatCurrency = (amount) => {
+        return new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount);
+    };
+    
+    // Function to handle mobile input formatting and validation
+    function handleMobileInput(event) {
+        const input = event.target;
+        const errorElement = input.id === 'customerMobile' ? customerMobileError : guarantorMobileError;
+        let value = input.value.replace(/\D/g, ''); // Remove all non-digit characters
+
+        const maxDigits = 11; // Standard Pakistani mobile number digit length (e.g., 03001234567)
+        
+        // 1. Length Check
+        if (value.length > maxDigits) {
+            value = value.substring(0, maxDigits);
+            input.classList.add('input-error'); // Apply error styling
+            errorElement.classList.remove('hidden');
+        } else {
+            input.classList.remove('input-error'); // Remove error styling
+            errorElement.classList.add('hidden');
+        }
+
+        // 2. Auto-dashing: Format xxxx-xxxxxxx
+        let formattedValue = '';
+        if (value.length > 4) {
+            formattedValue = value.substring(0, 4) + '-' + value.substring(4);
+        } else {
+            formattedValue = value;
+        }
+
+        input.value = formattedValue;
+    }
+
+    // --- Camera Logic ---
+    let cameraStream = null;
+    let currentTarget = null; // 'customer' or 'guarantor'
+
+    async function startCamera() {
+        cameraMessage.classList.add('hidden');
+        videoElement.classList.remove('hidden');
+        capturedImage.classList.add('hidden');
+        canvasElement.classList.add('hidden');
+        captureButton.classList.remove('hidden');
+        saveCaptureButton.classList.add('hidden');
+        retakeButton.classList.add('hidden');
+
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false });
+            videoElement.srcObject = cameraStream;
+            videoElement.play();
+        } catch (err) {
+            console.error("Error accessing camera: ", err);
+            cameraMessage.textContent = 'Error accessing camera. Check permissions.';
+            cameraMessage.classList.remove('hidden');
+            captureButton.disabled = true;
+        }
+    }
+
+    function stopCamera() {
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+            videoElement.srcObject = null;
+        }
+    }
+
+    function takeSnapshot() {
+        if (!cameraStream) return;
+
+        const context = canvasElement.getContext('2d');
+        const width = videoElement.videoWidth;
+        const height = videoElement.videoHeight;
+        
+        // Use a smaller size for efficient Base64 storage in Firestore (max 1MB doc limit)
+        const displayWidth = 240;
+        const displayHeight = (height / width) * displayWidth;
+
+        canvasElement.width = displayWidth;
+        canvasElement.height = displayHeight;
+        context.drawImage(videoElement, 0, 0, displayWidth, displayHeight);
+
+        const imageData = canvasElement.toDataURL('image/jpeg', 0.8); // 80% quality JPEG
+
+        // Display captured image and change buttons
+        videoElement.classList.add('hidden');
+        capturedImage.src = imageData;
+        capturedImage.classList.remove('hidden');
+        captureButton.classList.add('hidden');
+        saveCaptureButton.classList.remove('hidden');
+        retakeButton.classList.remove('hidden');
+        stopCamera();
+    }
+    
+    function saveCapture() {
+        const imageData = capturedImage.src;
+        if (!imageData) return;
+
+        if (currentTarget === 'customer') {
+            inputs.customerSelfieBase64.value = imageData;
+            customerSelfiePreview.src = imageData;
+            customerSelfiePreview.classList.remove('hidden');
+            customerStatus.textContent = 'Customer Photo Captured';
+        } else if (currentTarget === 'guarantor') {
+            inputs.guarantorSelfieBase64.value = imageData;
+            guarantorSelfiePreview.src = imageData;
+            guarantorSelfiePreview.classList.remove('hidden');
+            guarantorStatus.textContent = 'Guarantor Photo Captured';
+        }
+        
+        hideCameraModal();
+    }
+
+    function showCameraModal(target) {
+        currentTarget = target;
+        cameraTargetName.textContent = target === 'customer' ? 'Customer' : 'Guarantor';
+        cameraModal.classList.remove('hidden');
+        startCamera();
+    }
+    
+    function hideCameraModal() {
+        stopCamera();
+        cameraModal.classList.add('hidden');
+        currentTarget = null;
+    }
+    
+    function retakePhoto() {
+        capturedImage.src = '';
+        capturedImage.classList.add('hidden');
+        videoElement.classList.remove('hidden');
+        captureButton.classList.remove('hidden');
+        saveCaptureButton.classList.add('hidden');
+        retakeButton.classList.add('hidden');
+        startCamera();
+    }
+
+    // --- Calculation Logic ---
+    function calculateInstallment() {
+        if (!isDataLoaded) {
+            messageDiv.textContent = 'Please log in first.';
+            return;
+        }
+
+        messageDiv.textContent = '';
+        saveButton.disabled = true;
+        copyScheduleButton.disabled = true;
+        currentSchedule = null;
+
+        const price = parseFloat(inputs.price.value) || 0;
+        const advance = parseFloat(inputs.advance.value) || 0;
+        const months = parseInt(inputs.months.value) || 0;
+        const percentage = parseFloat(inputs.percentage.value) || 0;
+        const startDateString = inputs.startDate.value;
+
+        // Validation checks
+        if (price <= 0 || months <= 0 || advance > price) {
+            messageDiv.textContent = 'Please enter a valid Price, Months, and ensure Advance is less than or equal to Price.';
+            renderSchedulePlaceholder('Invalid input values.');
+            return;
+        }
+
+        if (inputs.customerMobile.classList.contains('input-error') || inputs.guarantorMobile.classList.contains('input-error')) {
+            messageDiv.textContent = 'Please correct the mobile number errors before calculating.';
+            renderSchedulePlaceholder('Input validation failed.');
+            return;
+        }
+
+        const balance = price - advance;
+        const markup = balance * (percentage / 100);
+        const totalRepayable = balance + markup;
+        const monthlyInstallment = totalRepayable / months;
+
+        // Update Summary
+        summaries.summaryPrice.textContent = formatCurrency(price);
+        summaries.summaryAdvance.textContent = formatCurrency(advance);
+        summaries.summaryBalance.textContent = formatCurrency(balance);
+        summaries.summaryMarkupRate.textContent = `${percentage}%`;
+        summaries.summaryNewPrice.textContent = formatCurrency(totalRepayable);
+        summaries.summaryInstallment.textContent = formatCurrency(monthlyInstallment);
+
+        // Generate Schedule
+        currentSchedule = generateSchedule(totalRepayable, monthlyInstallment, months, startDateString);
+        renderSchedule(currentSchedule);
+
+        saveButton.disabled = false;
+        copyScheduleButton.disabled = false;
+    }
+
+    function generateSchedule(totalRepayable, installment, months, startDateString) {
+        const schedule = [];
+        let remainingBalance = totalRepayable;
+        const startDate = new Date(startDateString);
+
+        if (isNaN(startDate.getTime())) {
+            renderSchedulePlaceholder('Invalid start date.');
+            return [];
+        }
+
+        for (let i = 1; i <= months; i++) {
+            const dueDate = new Date(startDate.getFullYear(), startDate.getMonth() + i, startDate.getDate());
+
+            // Ensure last payment zeroes out the balance due to potential floating point errors
+            let paymentAmount = installment;
+            if (i === months) {
+                 paymentAmount = remainingBalance;
+            }
+            
+            remainingBalance -= paymentAmount;
+
+            schedule.push({
+                number: i,
+                dueDate: dueDate.toLocaleDateString('en-PK'),
+                installment: Math.round(paymentAmount),
+                remaining: Math.max(0, Math.round(remainingBalance)),
+            });
+            remainingBalance = Math.max(0, remainingBalance); 
+        }
+        return schedule;
+    }
+
+    // --- Rendering Functions ---
+
+    function renderSchedulePlaceholder(text) {
+        scheduleBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-gray-500">${text}</td></tr>`;
+    }
+
+    function renderSchedule(schedule) {
+        scheduleBody.innerHTML = '';
+        schedule.forEach(item => {
+            const row = scheduleBody.insertRow();
+            row.className = 'hover:bg-gray-50 transition duration-100';
+
+            row.insertCell().textContent = item.number;
+            row.cells[0].className = 'px-3 py-2 whitespace-nowrap font-mono text-gray-500';
+
+            row.insertCell().textContent = item.dueDate;
+            row.cells[1].className = 'px-3 py-2 whitespace-nowrap text-gray-700';
+
+            row.insertCell().textContent = formatCurrency(item.installment).replace('PKR', '').trim();
+            row.cells[2].className = 'px-3 py-2 whitespace-nowrap text-right font-medium text-green-700';
+
+            row.insertCell().textContent = formatCurrency(item.remaining).replace('PKR', '').trim();
+            row.cells[3].className = 'px-3 py-2 whitespace-nowrap text-right text-gray-700';
+        });
+    }
+
+    // --- Firestore Functions ---
+
+    function getCollectionRef(uid) {
+        // Path: /artifacts/{appId}/users/{userId}/installment_records
+        return collection(db, 'artifacts', appId, 'users', uid, 'installment_records');
+    }
+
+    async function saveCustomerRecord() {
+        if (!isDataLoaded || !isAuthReady || !db || !userId) {
+            messageDiv.textContent = 'Error: Please log in and complete calculation.';
+            return;
+        }
+        
+        if (inputs.customerMobile.classList.contains('input-error') || inputs.guarantorMobile.classList.contains('input-error')) {
+            messageDiv.textContent = 'Please correct the mobile number errors before saving.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+            return;
+        }
+
+        const totalRepayable = parseFloat(summaries.summaryNewPrice.textContent.replace(/[^\d.]/g, ''));
+
+        const calculationSummary = {
+            price: parseFloat(inputs.price.value),
+            advance: parseFloat(inputs.advance.value),
+            months: parseInt(inputs.months.value),
+            percentage: parseFloat(inputs.percentage.value),
+            balance: parseFloat(summaries.summaryBalance.textContent.replace(/[^\d.]/g, '')),
+            totalRepayable: totalRepayable,
+            monthlyInstallment: parseFloat(summaries.summaryInstallment.textContent.replace(/[^\d.]/g, '')),
+            markupAmount: totalRepayable - parseFloat(summaries.summaryBalance.textContent.replace(/[^\d.]/g, '')), // Added markup amount
+        };
+
+        const recordData = {
+            // Customer Details
+            customerName: inputs.customerName.value.trim(),
+            customerMobile: inputs.customerMobile.value.trim(),
+            customerID: inputs.customerID.value.trim(),
+            address: inputs.address.value.trim(),
+            // Guarantor Details
+            guarantorName: inputs.guarantorName.value.trim(),
+            guarantorMobile: inputs.guarantorMobile.value.trim(),
+            // Selfie/Image Links 
+            customerSelfieUrl: inputs.customerSelfieBase64.value.trim() || '', // Store Base64 here
+            guarantorSelfieUrl: inputs.guarantorSelfieBase64.value.trim() || '', // Store Base64 here
+            // Item Details
+            itemName: inputs.itemName.value.trim(),
+            // Calculation Results
+            summary: calculationSummary,
+            schedule: currentSchedule, 
+            // Payment Status Fields (NEW)
+            payments: [], 
+            amountPaid: 0,
+            amountDue: totalRepayable,
+            // Metadata
+            createdAt: serverTimestamp(),
+            status: 'Active',
+            notes: '',
+        };
+
+        try {
+            const recordsRef = getCollectionRef(userId);
+            const docRef = doc(recordsRef); 
+            await setDoc(docRef, recordData);
+
+            messageDiv.textContent = `Record saved successfully! ID: ${docRef.id}`;
+            messageDiv.className = 'mt-4 text-center text-green-600 font-semibold';
+            saveButton.disabled = true; 
+        } catch (e) {
+            console.error("Error saving document: ", e);
+            messageDiv.textContent = 'Error saving record. Check console for details.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+        }
+    }
+
+    function setupRealtimeListener() {
+        if (!db || !userId || !isAuthReady) return; // Added extra check for userId and isAuthReady
+
+        recordsLoading.classList.remove('hidden');
+        savedRecordsList.innerHTML = '';
+
+        const recordsRef = getCollectionRef(userId);
+        const recordsQuery = query(recordsRef);
+
+        onSnapshot(recordsQuery, (snapshot) => {
+            if (!isAuthReady) return;
+
+            const records = [];
+            snapshot.forEach((doc) => {
+                records.push({ id: doc.id, ...doc.data() });
+            });
+
+            // Sort by creation date (newest first)
+            records.sort((a, b) => {
+                if (a.createdAt && b.createdAt) {
+                    return b.createdAt.toMillis() - a.createdAt.toMillis();
+                }
+                return 0;
+            });
+
+            allRecords = records; // Save the full list globally
+            
+            // Recalculate Dashboard on every data change
+            updateDashboardMetrics(records);
+
+            // Trigger rendering with current filters
+            filterAndRenderRecords(); 
+        }, (error) => {
+            console.error("Error listening to records:", error);
+            recordsLoading.textContent = "Error loading records.";
+            // IMPORTANT: If permissions are insufficient, this means the rules are wrong.
+            // Since we know Authentication and Identity Toolkit API are enabled,
+            // the problem is definitely in the Firestore Security Rules path.
+            // We are already showing an error message, no code fix needed here.
+        });
+    }
+
+    // NEW: Function to check if an installment is overdue
+    function isOverdue(record) {
+        // Only check active loans
+        if (record.status !== 'Active' || !record.schedule || record.schedule.length === 0) {
+            return false;
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0); // Normalize today's date
+
+        let totalPaid = record.amountPaid || 0;
+        let cumulativePaid = 0;
+        const monthlyInstallment = record.summary.monthlyInstallment;
+
+        // Check each planned installment date
+        for (const item of record.schedule) {
+            if (cumulativePaid >= item.installment * item.number) {
+                 // Already covered by payments
+                 continue;
+            }
+
+            const dueDateParts = item.dueDate.split('/');
+            // dueDate is stored in 'D/M/YYYY' format from toLocaleDateString('en-PK')
+            // Reconstruct as M/D/YYYY for new Date object
+            const dueDate = new Date(`${dueDateParts[1]}/${dueDateParts[0]}/${dueDateParts[2]}`);
+            dueDate.setHours(0, 0, 0, 0);
+
+            if (dueDate < today) {
+                // This installment is past its due date
+                const dueAmountForThisInstallment = item.installment;
+                
+                // Calculate how much should have been paid up to this installment number
+                const expectedPaidUpToDate = item.number * monthlyInstallment;
+                
+                // Calculate how much has actually been paid
+                const actualPaid = record.amountPaid || 0;
+                
+                // If actual paid amount is less than expected amount for installments up to this date, it's overdue
+                if (actualPaid < expectedPaidUpToDate - 1) { // Minus 1 for small rounding tolerance
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+
+    // NEW: Function to calculate monthly recovery
+    function calculateMonthlyRecovery(records) {
+        const currentMonth = new Date().getMonth();
+        const currentYear = new Date().getFullYear();
+        let monthlyRecovery = 0;
+
+        records.forEach(record => {
+            if (record.payments && record.payments.length > 0) {
+                record.payments.forEach(payment => {
+                    // Payment date is stored in ISO string format from recordPaymentConfirmed
+                    const paymentDate = new Date(payment.recordedAt); 
+                    
+                    if (paymentDate.getMonth() === currentMonth && paymentDate.getFullYear() === currentYear) {
+                        monthlyRecovery += payment.amount || 0;
+                    }
+                });
+            }
+        });
+        return monthlyRecovery;
+    }
+
+
+    // Function to update the dashboard display (MODIFIED)
+    function updateDashboardMetrics(records) {
+        let totalOutstanding = 0;
+        let totalCollected = 0;
+        let totalProjectedMarkup = 0;
+        let totalLoans = records.length;
+        
+        const monthlyRecovery = calculateMonthlyRecovery(records); // NEW CALL
+
+        records.forEach(record => {
+            const balanceFinanced = record.summary.balance || 0;
+            const totalRepayable = record.summary.totalRepayable || 0;
+            const markupAmount = totalRepayable - balanceFinanced;
+            
+            totalOutstanding += record.amountDue || totalRepayable;
+            totalCollected += record.amountPaid || 0;
+            totalProjectedMarkup += markupAmount;
+        });
+
+        dashboardTotalLoans.textContent = totalLoans;
+        dashboardOutstandingBalance.textContent = formatCurrency(Math.round(totalOutstanding));
+        dashboardTotalCollected.textContent = formatCurrency(Math.round(totalCollected));
+        dashboardTotalMarkup.textContent = formatCurrency(Math.round(totalProjectedMarkup));
+        dashboardMonthlyRecovery.textContent = formatCurrency(Math.round(monthlyRecovery)); // NEW DISPLAY
+    }
+    
+    // Function to filter records based on search and status inputs (MODIFIED)
+    function filterAndRenderRecords() {
+        if (!isDataLoaded) return; // Prevent rendering if not logged in
+
+        const searchTerm = recordSearchInput.value.toLowerCase().trim();
+        const statusFilter = recordStatusFilter.value;
+        
+        let filteredRecords = allRecords;
+
+        // 1. Apply Search Term Filter
+        if (searchTerm) {
+            filteredRecords = filteredRecords.filter(record => 
+                (record.customerName && record.customerName.toLowerCase().includes(searchTerm)) || 
+                (record.customerMobile && record.customerMobile.includes(searchTerm)) 
+            );
+        }
+
+        // 2. Apply Status Filter
+        if (statusFilter === 'Active') {
+            filteredRecords = filteredRecords.filter(record => record.status === 'Active' && !isOverdue(record));
+        } else if (statusFilter === 'Overdue') { // NEW FILTER
+            filteredRecords = filteredRecords.filter(record => isOverdue(record));
+        } else if (statusFilter === 'Completed') {
+            filteredRecords = filteredRecords.filter(record => record.status === 'Completed');
+        } else {
+            // 'all' filter, do nothing more
+        }
+        
+        // 3. Render the filtered results
+        renderSavedRecords(filteredRecords);
+    }
+
+    function renderSavedRecords(records) {
+        recordsLoading.classList.add('hidden');
+        savedRecordsList.innerHTML = '';
+
+        if (records.length === 0) {
+            const displayMessage = (recordSearchInput.value || recordStatusFilter.value !== 'all') 
+                ? 'No records match your current search/filter criteria.'
+                : 'No records saved yet.';
+            
+            savedRecordsList.innerHTML = `<p class="text-center text-gray-500 p-4">${displayMessage}</p>`;
+            return;
+        }
+
+        records.forEach(record => {
+            const amountPaid = record.amountPaid || 0;
+            const amountDue = record.amountDue || record.summary.totalRepayable;
+            
+            // Determine the true status for the badge
+            let displayStatus = record.status;
+            if (displayStatus === 'Active' && isOverdue(record)) {
+                displayStatus = 'Overdue';
+            }
+
+            const dueColor = amountDue > 0 ? 'text-red-600' : 'text-green-600';
+            let statusBadge;
+
+            if (displayStatus === 'Completed') {
+                statusBadge = '<span class="text-xs font-bold text-green-700 bg-green-100 px-3 py-1 rounded-full shadow-sm">Paid Off</span>';
+            } else if (displayStatus === 'Overdue') {
+                statusBadge = '<span class="text-xs font-bold text-yellow-700 bg-yellow-100 px-3 py-1 rounded-full shadow-sm">OVERDUE</span>'; // Highlight overdue
+            } else {
+                statusBadge = '<span class="text-xs font-bold text-blue-700 bg-blue-100 px-3 py-1 rounded-full shadow-sm">Active</span>';
+            }
+            
+            // Apply a subtle red border/shadow if genuinely overdue
+            const cardClass = displayStatus === 'Overdue' 
+                ? 'p-4 bg-white border border-red-300 rounded-2xl shadow-xl hover:shadow-2xl transition duration-300 relative transform hover:scale-[1.01]'
+                : 'p-4 bg-white border border-gray-200 rounded-2xl shadow-lg hover:shadow-xl transition duration-300 relative transform hover:scale-[1.01]';
+
+
+            const recEl = document.createElement('div');
+            recEl.className = cardClass;
+            recEl.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="font-extrabold text-xl text-gray-900">${record.customerName}</p>
+                        <p class="text-sm text-indigo-600 font-medium mt-0.5">${record.itemName}</p>
+                        <p class="text-xs text-gray-500 mt-1">
+                            Installment: <span class="font-extrabold text-green-700">${formatCurrency(record.summary.monthlyInstallment)}</span> x ${record.summary.months}
+                        </p>
+                    </div>
+                    ${statusBadge}
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2 text-sm mt-3 pt-3 border-t border-gray-100">
+                    <span class="font-medium text-gray-700">Paid: <span class="font-extrabold text-green-700">${formatCurrency(amountPaid)}</span></span>
+                    <span class="font-medium text-gray-700 text-right">Due: <span class="font-extrabold ${dueColor}">${formatCurrency(amountDue)}</span></span>
+                </div>
+
+                <div class="flex space-x-2 mt-4">
+                    <button data-id="${record.id}" data-name="${record.customerName}" data-due="${amountDue}"
+                            class="record-payment-btn flex-1 text-sm px-3 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition duration-150 shadow-md disabled:bg-gray-400"
+                            ${amountDue <= 0 ? 'disabled' : ''}>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8-10-8-10-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        Pay
+                    </button>
+                    <button data-id="${record.id}" 
+                            class="view-details-btn flex-1 text-sm px-3 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition duration-150 shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                        Details
+                    </button>
+                    <button data-id="${record.id}" class="delete-record-btn text-sm px-3 py-2 bg-red-500 text-white rounded-xl hover:bg-red-600 transition duration-150 shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                    </button>
+                </div>
+            `;
+            savedRecordsList.appendChild(recEl);
+        });
+
+        // Add event listeners for new buttons
+        document.querySelectorAll('.record-payment-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const id = e.currentTarget.dataset.id;
+                const name = e.currentTarget.dataset.name;
+                const amountDue = parseFloat(e.currentTarget.dataset.due.replace(/[^\d.]/g, ''));
+                showPaymentModal(id, name, amountDue);
+            });
+        });
+
+        document.querySelectorAll('.view-details-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const recordId = e.currentTarget.dataset.id;
+                showDetailModal(recordId);
+            });
+        });
+
+        document.querySelectorAll('.delete-record-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const recordId = e.currentTarget.dataset.id;
+                showConfirmDeleteModal(recordId);
+            });
+        });
+    }
+
+    async function deleteRecord(recordId) {
+        if (!isDataLoaded || !isAuthReady || !db || !userId) return;
+
+        try {
+            const docRef = doc(getCollectionRef(userId), recordId);
+            await deleteDoc(docRef);
+            messageDiv.textContent = 'Record deleted successfully!';
+            messageDiv.className = 'mt-4 text-center text-green-600 font-semibold';
+        } catch (e) {
+            console.error("Error deleting document: ", e);
+            messageDiv.textContent = 'Error deleting record. Check console.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+        }
+    }
+    
+    // --- Delete Modal Logic ---
+    let recordIdToDelete = null;
+
+    function showConfirmDeleteModal(recordId) {
+        recordIdToDelete = recordId;
+        deleteModal.classList.remove('hidden');
+    }
+
+    function hideDeleteModal() {
+        recordIdToDelete = null;
+        deleteModal.classList.add('hidden');
+    }
+
+    // --- Payment Modal Logic ---
+    let currentRecordDue = 0;
+
+    function showPaymentModal(recordId, name, amountDue) {
+        selectedRecordId = recordId;
+        currentRecordDue = amountDue;
+
+        paymentCustomerName.textContent = name;
+        paymentTotalDue.textContent = formatCurrency(amountDue);
+        
+        // Set default payment amount to the full amount due (or 0 if due is 0)
+        paymentAmountInput.value = amountDue > 0 ? Math.round(amountDue) : 0;
+        const today = new Date().toISOString().split('T')[0];
+        paymentDateInput.value = today;
+        
+        checkPaymentModalInputs();
+        paymentModal.classList.remove('hidden');
+    }
+
+    function hidePaymentModal() {
+        paymentModal.classList.add('hidden');
+        selectedRecordId = null;
+    }
+
+    function checkPaymentModalInputs() {
+        const amount = parseFloat(paymentAmountInput.value);
+        const date = paymentDateInput.value;
+        // Ensure amount is positive and does not exceed the total due amount
+        modalConfirmPayment.disabled = !(amount > 0 && date && amount <= currentRecordDue);
+        
+        if (amount > currentRecordDue) {
+            paymentAmountInput.classList.add('input-error');
+        } else {
+            paymentAmountInput.classList.remove('input-error');
+        }
+    }
+    
+    async function recordPaymentConfirmed() {
+        const recordId = selectedRecordId;
+        const amount = parseFloat(paymentAmountInput.value);
+        const date = paymentDateInput.value;
+
+        if (!recordId || !amount || !date || amount <= 0) {
+            messageDiv.textContent = 'Invalid payment details.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+            return;
+        }
+
+        try {
+            const recordRef = doc(getCollectionRef(userId), recordId);
+            
+            // 1. Fetch current record to calculate new balance
+            const currentDoc = await getDoc(recordRef);
+            if (!currentDoc.exists()) {
+                messageDiv.textContent = 'Error: Record not found.';
+                hidePaymentModal();
+                return;
+            }
+            const data = currentDoc.data();
+            
+            const newAmountPaid = (data.amountPaid || 0) + amount;
+            const newAmountDue = data.summary.totalRepayable - newAmountPaid;
+            const newStatus = newAmountDue <= 0 ? 'Completed' : 'Active';
+
+            // 2. Update Firestore with new payment and totals
+            await updateDoc(recordRef, {
+                // Add new payment to the array
+                payments: arrayUnion({
+                    amount: amount,
+                    date: date,
+                    recordedAt: new Date().toISOString(), 
+                }),
+                // Update total amounts
+                amountPaid: newAmountPaid,
+                amountDue: newAmountDue,
+                status: newStatus,
+            });
+
+            messageDiv.textContent = `Payment of ${formatCurrency(amount)} recorded for ${data.customerName}!`;
+            messageDiv.className = 'mt-4 text-center text-green-600 font-semibold';
+            hidePaymentModal();
+
+        } catch (e) {
+            console.error("Error recording payment:", e);
+            messageDiv.textContent = 'Error recording payment. Check console for details.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+        }
+    }
+    
+    // --- New Ledger Calculation Logic for Detail Modal (START) ---
+
+    /**
+     * Creates a payment ledger view by applying total amount paid against 
+     * the planned installment schedule chronologically.
+     */
+    function createLedgerView(record) {
+        const schedule = record.schedule;
+        let totalPaid = record.amountPaid || 0;
+        
+        const ledgerRows = [];
+
+        for (const item of schedule) {
+            let installmentDue = item.installment;
+            let amountPaidOnThisInstallment = 0;
+            let status = 'Unpaid';
+
+            // Check if there is still a general paid balance to apply
+            if (totalPaid > 0) {
+                if (totalPaid >= installmentDue) {
+                    // Full coverage of this installment
+                    amountPaidOnThisInstallment = installmentDue;
+                    totalPaid -= installmentDue;
+                    status = 'Paid';
+                } else {
+                    // Partial coverage: remaining totalPaid is less than the installment due
+                    amountPaidOnThisInstallment = totalPaid;
+                    totalPaid = 0; // All remaining paid amount consumed
+                    status = 'Partial';
+                }
+            }
+            
+            const remainingDue = installmentDue - amountPaidOnThisInstallment;
+
+            ledgerRows.push({
+                number: item.number,
+                dueDate: item.dueDate,
+                installment: installmentDue,
+                paid: amountPaidOnThisInstallment,
+                remainingDue: remainingDue,
+                status: status
+            });
+        }
+        return ledgerRows;
+    }
+    
+    // --- Printing Logic ---
+    function printLedger() {
+        const modalContent = document.getElementById('detailModal').querySelector('.bg-white');
+        
+        // 1. Create a temporary print window
+        const printWindow = window.open('', '', 'height=600,width=800');
+        
+        // 2. Write custom styles and structure to the new window
+        printWindow.document.write('<html><head><title>Installment Ledger Report</title>');
+        printWindow.document.write('<style>');
+        printWindow.document.write('body { font-family: "Inter", sans-serif; margin: 20px; line-height: 1.5; }');
+        printWindow.document.write('h1 { font-size: 24px; font-weight: bold; color: #1e3a8a; margin-bottom: 15px; }');
+        printWindow.document.write('h4 { font-size: 18px; font-weight: 600; color: #4b5563; margin-top: 20px; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; }');
+        printWindow.document.write('.grid-cols-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }');
+        printWindow.document.write('.md\\:col-span-2 { grid-column: span 2 / span 2; }');
+        printWindow.document.write('.p-4 { padding: 16px; }');
+        printWindow.document.write('.border { border: 1px solid #d1d5db; }');
+        printWindow.document.write('.rounded-lg { border-radius: 8px; }');
+        printWindow.document.write('.bg-gray-50 { background-color: #f9fafb; }');
+        printWindow.document.write('.bg-indigo-50 { background-color: #eef2ff; }');
+        printWindow.document.write('.text-sm { font-size: 14px; }');
+        printWindow.document.write('.text-md { font-size: 16px; }');
+        printWindow.document.write('.text-right { text-align: right; }');
+        printWindow.document.write('.text-center { text-align: center; }');
+        printWindow.document.write('.text-green-700 { color: #047857; }');
+        printWindow.document.write('.text-red-600 { color: #dc2626; }');
+        printWindow.document.write('table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 10pt; }');
+        printWindow.document.write('th, td { border: 1px solid #ddd; padding: 8px; }');
+        printWindow.document.write('th { background-color: #f3f4f6; text-align: left; }');
+        printWindow.document.write('table td:nth-child(3), table td:nth-child(4), table td:nth-child(5) { text-align: right; }');
+        printWindow.document.write('.status-paid { color: #059669; } .status-partial { color: #f59e0b; } .status-unpaid { color: #dc2626; }');
+        printWindow.document.write('</style>');
+        printWindow.document.write('</head><body>');
+        
+        // 3. Clone and strip unnecessary elements (like the modal footer)
+        const contentToPrint = modalContent.cloneNode(true);
+        // Remove the footer containing the close/print buttons from the clone
+        contentToPrint.querySelector('.flex.justify-end.mt-6')?.remove(); 
+        
+        // 4. Inject content
+        printWindow.document.write('<h1>Installment Ledger Report</h1>');
+        printWindow.document.write(contentToPrint.innerHTML);
+        
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
+        
+        // 5. Trigger print dialog after content loads
+        printWindow.onload = function() {
+            printWindow.print();
+            // Note: Keeping the window open for manual saving as PDF.
+            // printWindow.close(); // Use this if automatic closing is preferred
+        };
+    }
+
+    // --- Detail Modal Logic ---
+    async function showDetailModal(recordId) {
+        if (!isDataLoaded || !isAuthReady || !db || !userId) return;
+
+        const recordsRef = getCollectionRef(userId);
+        const docRef = doc(recordsRef, recordId);
+        
+        try {
+            const docSnap = await getDoc(docRef); 
+            if (docSnap.exists()) {
+                const record = docSnap.data();
+                renderDetailContent(record);
+                detailModal.classList.remove('hidden');
+            } else {
+                messageDiv.textContent = 'Error: Record not found.';
+                messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+            }
+        } catch (e) {
+            console.error("Error fetching record for details:", e);
+            messageDiv.textContent = 'Error fetching record details.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+        }
+    }
+    
+    function renderDetailContent(record) {
+        const contentDiv = document.getElementById('detailContent');
+        const summary = record.summary;
+        const totalPayments = record.payments ? record.payments.length : 0;
+        const statusColor = record.status === 'Completed' ? 'text-green-600' : 'text-red-600';
+
+        // Check for Base64 image data
+        const customerSelfieHtml = record.customerSelfieUrl ? 
+            `<img src="${record.customerSelfieUrl}" alt="Customer Selfie" class="w-16 h-16 rounded-full object-cover ml-auto border border-indigo-300 shadow-md">` : 
+            '';
+        const guarantorSelfieHtml = record.guarantorSelfieUrl ? 
+            `<img src="${record.guarantorSelfieUrl}" alt="Guarantor Selfie" class="w-16 h-16 rounded-full object-cover ml-auto border border-indigo-300 shadow-md">` : 
+            '';
+        
+        // --- 1. Payment History Table ---
+        let paymentsTableHTML = '';
+        if (record.payments && record.payments.length > 0) {
+            // Sort payments by date for chronological display
+            const sortedPayments = record.payments.sort((a, b) => {
+                const dateA = a.recordedAt ? new Date(a.recordedAt) : new Date(a.date);
+                const dateB = b.recordedAt ? new Date(b.recordedAt) : new Date(b.date);
+                return dateA - dateB;
+            });
+            
+            paymentsTableHTML = `
+                <h4 class="text-lg font-semibold text-gray-700 mt-6 mb-2 border-b pb-1 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-green-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    Payment History (${totalPayments} Received)
+                </h4>
+                <div class="overflow-x-auto border rounded-xl shadow-md">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-extrabold text-gray-700 uppercase">#</th>
+                                <th class="px-4 py-3 text-left text-xs font-extrabold text-gray-700 uppercase">Date Recorded</th>
+                                <th class="px-4 py-3 text-right text-xs font-extrabold text-gray-700 uppercase">Amount (PKR)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${sortedPayments.map((p, index) => `
+                                <tr>
+                                    <td class="px-4 py-2 whitespace-nowrap">${index + 1}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap">${p.date}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-right font-bold text-green-700">${formatCurrency(p.amount).replace('PKR', '').trim()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        } else {
+            paymentsTableHTML = `<p class="text-sm text-gray-500 mt-4 p-2 bg-gray-50 rounded-xl border">No payments recorded yet.</p>`;
+        }
+
+        // --- 2. Installment Ledger Table (using createLedgerView) ---
+        const ledger = createLedgerView(record);
+
+        let scheduleTableHTML = `
+            <h4 class="text-lg font-semibold text-gray-700 mt-6 mb-2 border-b pb-1 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                Installment Ledger (Payment Status)
+            </h4>
+            <div class="overflow-x-auto border rounded-xl shadow-lg">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-3 py-3 text-left text-xs font-extrabold text-gray-700 uppercase tracking-wider">#</th>
+                            <th class="px-3 py-3 text-left text-xs font-extrabold text-gray-700 uppercase tracking-wider">Due Date</th>
+                            <th class="px-3 py-3 text-right text-xs font-extrabold text-gray-700 uppercase tracking-wider">Installment (PKR)</th>
+                            <th class="px-3 py-3 text-right text-xs font-extrabold text-gray-700 uppercase tracking-wider">Amount Paid (PKR)</th>
+                            <th class="px-3 py-3 text-right text-xs font-extrabold text-gray-700 uppercase tracking-wider">Remaining Due (PKR)</th>
+                            <th class="px-3 py-3 text-center text-xs font-extrabold text-gray-700 uppercase tracking-wider">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        ${ledger.map(item => {
+                            const statusClass = item.status === 'Paid' ? 'status-paid' : 
+                                                item.status === 'Partial' ? 'status-partial' : 'status-unpaid';
+                            return `
+                                <tr>
+                                    <td class="px-3 py-2 whitespace-nowrap font-mono text-gray-500">${item.number}</td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-gray-700">${item.dueDate}</td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-right text-gray-700">${formatCurrency(item.installment).replace('PKR', '').trim()}</td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-right font-bold text-green-700">${formatCurrency(item.paid).replace('PKR', '').trim()}</td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-right font-bold text-red-600">${formatCurrency(item.remainingDue).replace('PKR', '').trim()}</td>
+                                    <td class="px-3 py-2 whitespace-nowrap text-center ${statusClass}">${item.status.toUpperCase()}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+
+        contentDiv.innerHTML = `
+            <p class="text-sm text-gray-500 mb-6 border-b pb-2">
+                Record ID: <span class="font-mono text-gray-700 font-bold">${record.id}</span> | 
+                Created On: <span class="font-medium">${record.createdAt ? new Date(record.createdAt.toDate()).toLocaleDateString('en-PK') : 'N/A'}</span>
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Customer & Guarantor Info (Updated Layout for Clarity) -->
+                <div class="p-5 border rounded-xl bg-gray-50 md:col-span-1 space-y-5 shadow-inner">
+                    
+                    <div class="pb-2 border-b border-gray-200">
+                        <h4 class="font-bold text-lg text-gray-800 mb-2 flex justify-between items-center">
+                            Customer Info
+                            ${customerSelfieHtml}
+                        </h4>
+                        <p class="text-sm">Name: <strong class="text-gray-900">${record.customerName}</strong></p>
+                        <p class="text-sm">Mobile: ${record.customerMobile}</p>
+                        <p class="text-sm">ID: ${record.customerID || 'N/A'}</p>
+                        <p class="text-sm">Address: ${record.address || 'N/A'}</p>
+                    </div>
+
+                    <div class="pt-2">
+                        <h4 class="font-bold text-lg text-gray-800 mb-2 flex justify-between items-center">
+                            Guarantor Info
+                            ${guarantorSelfieHtml}
+                        </h4>
+                        <p class="text-sm">Name: <strong class="text-gray-900">${record.guarantorName || 'N/A'}</strong></p>
+                        <p class="text-sm">Mobile: ${record.guarantorMobile || 'N/A'}</p>
+                    </div>
+                </div>
+                <!-- Calculation Summary -->
+                <div class="p-5 border rounded-xl bg-blue-50 md:col-span-2 shadow-inner">
+                    <h4 class="font-bold text-lg text-indigo-800 mb-3 border-b pb-2 flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                        Loan Summary
+                    </h4>
+                    <div class="grid grid-cols-2 gap-y-3">
+                        <p class="text-sm col-span-2">Item: <strong class="text-gray-900">${record.itemName}</strong></p>
+                        
+                        <p class="text-sm font-medium">Price: ${formatCurrency(summary.price)}</p>
+                        <p class="text-sm font-medium">Advance: ${formatCurrency(summary.advance)}</p>
+                        
+                        <p class="text-sm font-medium">Term: ${summary.months} Months</p>
+                        <p class="text-sm font-medium">Markup: ${summary.percentage}%</p>
+
+                        <p class="text-sm font-semibold col-span-2 border-t pt-2 mt-2 border-blue-200">Total Repayable: <strong class="text-indigo-800 text-lg">${formatCurrency(summary.totalRepayable)}</strong></p>
+                    </div>
+                    <div class="p-4 bg-white rounded-xl mt-4 flex justify-between items-center shadow-md">
+                        <div class="text-center">
+                             <p class="text-xs text-gray-500 font-semibold">Monthly Installment</p>
+                             <p class="text-xl font-extrabold text-green-700">${formatCurrency(summary.monthlyInstallment)}</p>
+                        </div>
+                        <div class="text-center">
+                             <p class="text-xs text-gray-500 font-semibold">Balance Due</p>
+                             <p class="text-xl font-extrabold ${statusColor}">${formatCurrency(record.amountDue || summary.totalRepayable)}</p>
+                        </div>
+                        <div class="text-center">
+                             <p class="text-xs text-gray-500 font-semibold">Status</p>
+                             <p class="text-md font-extrabold ${record.status === 'Completed' ? 'text-green-600' : 'text-red-600'}">${record.status}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            ${paymentsTableHTML}
+            ${scheduleTableHTML}
+        `;
+    }
+
+    function hideDetailModal() {
+        document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    // --- Export (CSV) Logic ---
+    async function exportAllRecordsToCSV() {
+        if (!isDataLoaded || !isAuthReady || !db || !userId) {
+            messageDiv.textContent = 'Error: Please log in and ensure authentication is ready.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+            return;
+        }
+
+        messageDiv.textContent = 'Fetching data for export...';
+        messageDiv.className = 'mt-4 text-center text-gray-600 font-semibold';
+
+        try {
+            const recordsRef = getCollectionRef(userId);
+            const snapshot = await getDocs(recordsRef); // Use getDocs for a one-time fetch
+
+            if (snapshot.empty) {
+                messageDiv.textContent = 'No records found to export.';
+                messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+                return;
+            }
+
+            let csv = '';
+            
+            // 1. Define CSV Headers
+            const headers = [
+                "Record ID", "Customer Name", "Mobile No.", "Customer ID", "Address", 
+                "Guarantor Name", "Guarantor Mobile", "Item Name", 
+                "Price (PKR)", "Advance (PKR)", "Balance Financed", "Markup %", "Total Repayable", 
+                "Monthly Installment", "Months", 
+                "Amount Paid", "Amount Due", "Status", "Date Created"
+            ];
+            csv += headers.join(',') + '\n';
+
+            // 2. Process Data Rows
+            snapshot.forEach(doc => {
+                const record = doc.data();
+                const summary = record.summary;
+
+                const row = [
+                    // Ensure quotes around strings that might contain commas
+                    `"${doc.id}"`,
+                    `"${record.customerName}"`,
+                    `"${record.customerMobile}"`,
+                    `"${record.customerID || ''}"`,
+                    `"${record.address || ''}"`,
+                    `"${record.guarantorName || ''}"`,
+                    `"${record.guarantorMobile || ''}"`,
+                    `"${record.itemName}"`,
+                    summary.price,
+                    summary.advance,
+                    summary.balance,
+                    summary.percentage,
+                    summary.totalRepayable,
+                    summary.monthlyInstallment,
+                    summary.months,
+                    record.amountPaid || 0,
+                    record.amountDue || summary.totalRepayable,
+                    record.status,
+                    record.createdAt ? new Date(record.createdAt.toDate()).toLocaleDateString('en-PK') : 'N/A'
+                ];
+                // Quote any string fields that might contain commas, and join the row
+                const escapedRow = row.map(item => typeof item === 'string' && (item.includes(',') || item.includes('"')) ? `"${item.replace(/"/g, '""')}"` : item);
+                csv += escapedRow.join(',') + '\n';
+            });
+
+            // 3. Trigger Download
+            const filename = `Installment_Records_${new Date().toISOString().split('T')[0]}.csv`;
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            
+            // Use standard download trick
+            const link = document.createElement("a");
+            if (link.download !== undefined) { 
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                messageDiv.textContent = `Successfully exported ${snapshot.size} records to ${filename}!`;
+                messageDiv.className = 'mt-4 text-center text-green-600 font-semibold';
+            } else {
+                messageDiv.textContent = 'Export failed: Your browser does not support automatic downloads.';
+                messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+            }
+
+        } catch (e) {
+            console.error("Error during CSV export:", e);
+            messageDiv.textContent = 'An error occurred during export. Check console for details.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+        }
+    }
+    
+    // --- Export (Copy to Clipboard) Logic ---
+    function copyScheduleToClipboard() {
+        if (!isDataLoaded) {
+            messageDiv.textContent = 'Please log in to copy data.';
+            return;
+        }
+
+        if (!currentSchedule) {
+            messageDiv.textContent = 'Please calculate a schedule first.';
+            messageDiv.className = 'mt-4 text-center text-red-600 font-semibold';
+            return;
+        }
+
+        const customerName = inputs.customerName.value.trim();
+        const itemName = inputs.itemName.value.trim();
+        const months = inputs.months.value;
+
+        let copyText = `--- Installment Plan ---\n`;
+        copyText += `Customer: ${customerName}\n`;
+        copyText += `Item: ${itemName}\n`;
+        copyText += `Total Repayable: ${summaries.summaryNewPrice.textContent}\n`;
+        copyText += `Monthly Installment: ${summaries.summaryInstallment.textContent}\n`;
+        copyText += `Loan Term: ${months} Months\n\n`;
+
+        copyText += `--------------------------------------\n`;
+        copyText += ` # | Due Date | Installment | Remaining\n`;
+        copyText += `--------------------------------------\n`;
+
+        currentSchedule.forEach(item => {
+            const installment = formatCurrency(item.installment).replace('PKR', '').trim();
+            const remaining = formatCurrency(item.remaining).replace('PKR', '').trim();
+            copyText += `${String(item.number).padStart(2, ' ')} | ${item.dueDate} | ${installment.padStart(11, ' ')} | ${remaining.padStart(10, ' ')}\n`;
+        });
+        copyText += `--------------------------------------`;
+
+        const tempTextArea = document.createElement('textarea');
+        tempTextArea.value = copyText;
+        document.body.appendChild(tempTextArea);
+        tempTextArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempTextArea);
+
+        messageDiv.textContent = 'Schedule copied to clipboard successfully!';
+        messageDiv.className = 'mt-4 text-center text-green-600 font-semibold';
+    }
+    
+    // --- Master ID Load Logic ---
+    function loadMasterId() {
+        masterIdMessage.textContent = '';
+        const inputId = masterIdInput.value.trim();
+        
+        // Basic validation for ID structure
+        if (inputId.length < 10 || !/[a-zA-Z0-9]/.test(inputId)) {
+            masterIdMessage.textContent = 'Please enter a valid Permanent Data ID.';
+            return;
+        }
+        
+        // Save the new ID to local storage, overriding the current one
+        localStorage.setItem(MASTER_USER_ID_KEY, inputId);
+        masterIdMessage.textContent = 'New Data ID loaded successfully! Refreshing app...';
+        
+        // Force a page reload to apply the new permanent ID immediately
+        window.location.reload(); 
+    }
+    
+    // --- Security PIN Logic (NEW) ---
+
+    function checkPinSecurity() {
+        const pinHash = localStorage.getItem(LOCAL_PIN_HASH_KEY);
+        
+        if (pinHash) {
+            // PIN is set, show login modal
+            mainContent.style.display = 'none'; // Hide main content
+            loginModal.classList.remove('hidden');
+            pinLoginInput.focus();
+            
+        } else {
+            // No PIN set, grant access immediately
+            grantAccess();
+        }
+    }
+    
+    function setPin() {
+        const newPin = newPinInput.value;
+        pinStatusMessage.textContent = '';
+        
+        if (newPin.length !== 4 || !/^\d+$/.test(newPin)) {
+            pinStatusMessage.textContent = 'PIN must be exactly 4 digits.';
+            return;
+        }
+        
+        const hashedPin = hashPin(newPin);
+        localStorage.setItem(LOCAL_PIN_HASH_KEY, hashedPin);
+        
+        pinStatusMessage.className = 'mt-2 text-sm text-green-600 font-medium';
+        pinStatusMessage.textContent = 'PIN set/updated successfully! It is now required for access.';
+        newPinInput.value = '';
+    }
+
+    function verifyPin() {
+        const inputPin = pinLoginInput.value;
+        const storedHash = localStorage.getItem(LOCAL_PIN_HASH_KEY);
+        
+        if (hashPin(inputPin) === storedHash) {
+            grantAccess();
+        } else {
+            loginMessage.classList.remove('hidden');
+            pinLoginInput.value = '';
+            pinLoginInput.focus();
+        }
+    }
+    
+    function grantAccess() {
+        // Grant access and show content
+        loginModal.classList.add('hidden');
+        mainContent.style.display = 'grid'; // Show main content
+        isDataLoaded = true;
+        // The data listener (setupRealtimeListener) is already running in the background.
+        // Now that access is granted, the filterAndRenderRecords call will succeed.
+        filterAndRenderRecords(); 
+    }
+
+
+    // --- Event Listeners and Initialization ---
+
+    calculateButton.addEventListener('click', calculateInstallment);
+    saveButton.addEventListener('click', saveCustomerRecord);
+    copyScheduleButton.addEventListener('click', copyScheduleToClipboard);
+    exportCSVButton.addEventListener('click', exportAllRecordsToCSV);
+    
+    // Master ID Load Listener
+    loadMasterIdButton.addEventListener('click', loadMasterId);
+    
+    // Security PIN Listeners
+    setPinButton.addEventListener('click', setPin);
+    newPinInput.addEventListener('input', () => {
+        pinStatusMessage.textContent = '';
+    });
+
+    // Login PIN Listeners
+    verifyPinButton.addEventListener('click', verifyPin);
+    pinLoginInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            verifyPin();
+        }
+    });
+
+    // Search and Filter Listeners
+    recordSearchInput.addEventListener('input', filterAndRenderRecords);
+    recordStatusFilter.addEventListener('change', filterAndRenderRecords);
+    
+    // Mobile input handlers
+    inputs.customerMobile.addEventListener('input', handleMobileInput);
+    inputs.guarantorMobile.addEventListener('input', handleMobileInput);
+    
+    // Camera button handlers
+    captureCustomerButton.addEventListener('click', () => showCameraModal('customer'));
+    captureGuarantorButton.addEventListener('click', () => showCameraModal('guarantor'));
+    captureButton.addEventListener('click', takeSnapshot);
+    saveCaptureButton.addEventListener('click', saveCapture);
+    retakeButton.addEventListener('click', retakePhoto);
+    modalCancelCamera.addEventListener('click', hideCameraModal);
+
+
+    // Initial calculation on input change
+    [inputs.price, inputs.advance, inputs.months, inputs.percentage, inputs.startDate, inputs.customerMobile, inputs.guarantorMobile].forEach(el => {
+        el.addEventListener('change', () => {
+            saveButton.disabled = true;
+            copyScheduleButton.disabled = true;
+            messageDiv.textContent = ''; // Clear message on new input
+        });
+    });
+    
+    // Modal Event Listeners
+    modalConfirmDelete.addEventListener('click', () => {
+        if(recordIdToDelete) {
+            deleteRecord(recordIdToDelete);
+        }
+        hideDeleteModal();
+    });
+    modalCancelDelete.addEventListener('click', hideDeleteModal);
+
+    // Payment Modal Listeners
+    modalConfirmPayment.addEventListener('click', recordPaymentConfirmed);
+    modalCancelPayment.addEventListener('click', hidePaymentModal);
+    paymentAmountInput.addEventListener('input', checkPaymentModalInputs);
+    paymentDateInput.addEventListener('change', checkPaymentModalInputs);
+
+    // Detail Modal Listener
+    modalCloseDetail.addEventListener('click', hideDetailModal);
+    modalPrintLedger.addEventListener('click', printLedger);
+
+    // Set default start date to tomorrow and set placeholder for price/advance
+    function initializeAppUI() {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        inputs.startDate.value = tomorrow.toISOString().split('T')[0];
+        // Initially hide the main content until PIN is verified
+        mainContent.style.display = 'none'; 
+    }
+
+    // --- Firebase Initialization (UPDATED FOR PERMANENT ID) ---
+    async function initFirebase() {
+        if (!Object.keys(firebaseConfig).length || firebaseConfig.apiKey === "YOUR_REAL_API_KEY_HERE") {
+            // Check if user forgot to replace placeholders
+            console.error("Firebase config is empty or uses placeholder values. Cannot initialize app.");
+            userIdDisplay.textContent = 'CONFIG ERROR';
+            recordsLoading.textContent = "FATAL ERROR: Please replace Firebase placeholder keys in the script.";
+            alert("FATAL ERROR: Please replace the placeholder keys in the Firebase Config section of the script.");
+            return;
+        }
+
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        
+        auth = getAuth(app);
+
+        try {
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth); // Error is happening here
+            }
+        } catch (error) {
+            // Handle the specific 'auth/configuration-not-found' error
+            if (error.code === 'auth/configuration-not-found' || error.message.includes('auth/configuration-not-found')) {
+                console.error("Firebase Auth Error: Authentication not enabled in Firebase Console. Please enable Anonymous Sign-in.");
+                userIdDisplay.textContent = 'AUTH ERROR';
+                recordsLoading.textContent = 'FATAL ERROR: Authentication must be enabled in Firebase Console (Anonymous Sign-in).';
+            } else {
+                console.error("Firebase authentication error:", error);
+                userIdDisplay.textContent = 'AUTH ERROR';
+                recordsLoading.textContent = 'Authentication failed. Check console.';
+            }
+            return; // Stop initialization if authentication fails
+        }
+        
+        // This is the key change: Retrieve or Set Permanent Master ID
+        let permanentUserId = localStorage.getItem(MASTER_USER_ID_KEY);
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                if (permanentUserId) {
+                    // Use the stored permanent ID if it exists
+                    userId = permanentUserId;
+                } else {
+                    // First time: Set the authenticated UID as the permanent ID
+                    userId = user.uid;
+                    localStorage.setItem(MASTER_USER_ID_KEY, userId);
+                    permanentUserId = userId; // Update the local variable
+                }
+                
+                // Display the permanent ID
+                userIdDisplay.textContent = userId;
+                isAuthReady = true;
+                
+                // Start listener immediately, but data rendering is conditional on PIN
+                setupRealtimeListener(); 
+                
+                // Check security PIN before showing data
+                checkPinSecurity();
+
+            } else {
+                userId = 'N/A';
+                userIdDisplay.textContent = 'N/A';
+                isAuthReady = false;
+                recordsLoading.textContent = 'Authentication required.';
+            }
+        });
+    }
+
+    initializeAppUI();
+    initFirebase();
+</script>
+</body>
+</html>
